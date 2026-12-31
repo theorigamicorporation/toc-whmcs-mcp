@@ -116,6 +116,11 @@ func Validate(a Action, args map[string]any) (url.Values, error) {
 	// about a typo even if a required field is also missing.
 	for key, raw := range args {
 		p, ok := a.Param(key)
+		sendAs := p.Name
+		if !ok {
+			// itemdescription3 on CreateInvoice is the documented itemdescriptionx.
+			p, sendAs, ok = numberedParam(a, key)
+		}
 		if !ok {
 			return nil, errs.New(errs.CodeInvalidParams,
 				"unknown parameter %q for action %s", key, a.Name).
@@ -134,11 +139,29 @@ func Validate(a Action, args map[string]any) (url.Values, error) {
 		if raw == nil {
 			continue
 		}
+		switch raw.(type) {
+		case []any, map[string]any:
+			kind, allowed := collectionKindOf(a.Name, p.Name)
+			if !allowed {
+				return nil, errs.New(errs.CodeInvalidParams,
+					"parameter %q of action %s must be a scalar value; WHMCS takes form-encoded parameters, "+
+						"and this server accepts a list or an object only for the invoice line item parameters",
+					p.Name, a.Name)
+			}
+			parts := map[string]string{}
+			if err := encodeCollection(a, p, kind, raw, parts); err != nil {
+				return nil, err
+			}
+			for k, v := range parts {
+				values.Set(k, v)
+			}
+			continue
+		}
 		encoded, err := encode(a, p, raw)
 		if err != nil {
 			return nil, err
 		}
-		values.Set(p.Name, encoded)
+		values.Set(sendAs, encoded)
 	}
 
 	for _, p := range a.Params {

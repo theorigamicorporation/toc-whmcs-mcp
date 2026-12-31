@@ -41,6 +41,14 @@ Annotated destructive, because its target is chosen at call time. Arguments:
 `action`, `parameters` (object of scalars). Parameters are validated against the
 real schema before the call; a misspelling is rejected rather than ignored.
 
+The one exception to "scalars only" is invoice line items. On `UpdateInvoice`,
+`newitemdescription`, `newitemamount`, `newitemtaxed` and `deletelineids` take a
+list (`["Setup", "Training"]`), and `itemdescription`, `itemamount` and
+`itemtaxed` take an object keyed by the existing line item id
+(`{"31": "New text"}`). On `CreateInvoice`, lines are sent as numbered scalars,
+`itemdescription1`, `itemamount1`, `itemtaxed1`, `itemdescription2`, and so on.
+At most 100 entries per parameter. A list or object anywhere else is refused.
+
 Output is **denylist-filtered**, not projected onto a declared schema. Prefer a
 purpose-built tool where one exists.
 

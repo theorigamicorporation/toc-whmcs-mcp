@@ -289,3 +289,121 @@ func requiredArgs(t *testing.T, a Action) map[string]any {
 	}
 	return args
 }
+
+func TestValidateInvoiceLineItemLists(t *testing.T) {
+	a := mustAction(t, "UpdateInvoice")
+	v, err := Validate(a, map[string]any{
+		"invoiceid":          2623,
+		"newitemdescription": []any{"Setup", "Training"},
+		"newitemamount":      []any{3000, 600.5},
+		"newitemtaxed":       []any{true, false},
+	})
+	if err != nil {
+		t.Fatalf("valid line item lists rejected: %v", err)
+	}
+	for key, want := range map[string]string{
+		"invoiceid":             "2623",
+		"newitemdescription[0]": "Setup",
+		"newitemdescription[1]": "Training",
+		"newitemamount[0]":      "3000",
+		"newitemamount[1]":      "600.5",
+		"newitemtaxed[0]":       "1",
+		"newitemtaxed[1]":       "0",
+	} {
+		if got := v.Get(key); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestValidateInvoiceLineItemMapKeyedByLineID(t *testing.T) {
+	a := mustAction(t, "UpdateInvoice")
+	v, err := Validate(a, map[string]any{
+		"invoiceid":       7,
+		"itemdescription": map[string]any{"31": "New text"},
+		"itemamount":      map[string]any{"31": 12.5},
+		"itemtaxed":       map[string]any{"31": true},
+	})
+	if err != nil {
+		t.Fatalf("line item map rejected: %v", err)
+	}
+	if v.Get("itemdescription[31]") != "New text" || v.Get("itemamount[31]") != "12.5" || v.Get("itemtaxed[31]") != "1" {
+		t.Errorf("unexpected form values: %v", v)
+	}
+	for _, bad := range []string{"0", "-1", "abc", "01", ""} {
+		if _, err := Validate(a, map[string]any{"invoiceid": 7, "itemdescription": map[string]any{bad: "x"}}); err == nil {
+			t.Errorf("line item key %q accepted", bad)
+		}
+	}
+}
+
+func TestValidateCreateInvoiceNumberedLines(t *testing.T) {
+	a := mustAction(t, "CreateInvoice")
+	v, err := Validate(a, map[string]any{
+		"userid":           301,
+		"itemdescription1": "First",
+		"itemamount1":      100,
+		"itemtaxed1":       true,
+		"ItemDescription2": "Second",
+		"itemamount2":      0,
+	})
+	if err != nil {
+		t.Fatalf("numbered lines rejected: %v", err)
+	}
+	for key, want := range map[string]string{
+		"itemdescription1": "First", "itemamount1": "100", "itemtaxed1": "1",
+		"itemdescription2": "Second", "itemamount2": "0",
+	} {
+		if got := v.Get(key); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+	for _, bad := range []string{"itemdescription0", "itemdescription01", "itemdescription101", "itemdescription-1", "itemdescription1x", "itemdescription"} {
+		if _, err := Validate(a, map[string]any{"userid": 301, bad: "x"}); err == nil {
+			t.Errorf("parameter %q accepted", bad)
+		}
+	}
+	// The numbered form belongs to CreateInvoice only.
+	if _, err := Validate(mustAction(t, "UpdateInvoice"), map[string]any{"invoiceid": 1, "itemdescription1": "x"}); err == nil {
+		t.Error("numbered parameter accepted on UpdateInvoice")
+	}
+}
+
+func TestValidateStillRefusesCollectionsElsewhere(t *testing.T) {
+	// A list on any parameter outside the invoice line items is a request the
+	// registry cannot check, so it must stay an error.
+	if _, err := Validate(mustAction(t, "AddClient"), map[string]any{"firstname": []any{"Ada"}}); err == nil {
+		t.Error("list accepted on AddClient")
+	}
+	if _, err := Validate(mustAction(t, "UpdateInvoice"), map[string]any{"invoiceid": []any{1}}); err == nil {
+		t.Error("list accepted for invoiceid")
+	}
+	if _, err := Validate(mustAction(t, "UpdateInvoice"), map[string]any{"invoiceid": 1, "notes": map[string]any{"1": "x"}}); err == nil {
+		t.Error("object accepted for notes")
+	}
+	// List versus object must match the parameter's kind.
+	a := mustAction(t, "UpdateInvoice")
+	if _, err := Validate(a, map[string]any{"invoiceid": 1, "newitemdescription": map[string]any{"1": "x"}}); err == nil {
+		t.Error("object accepted for a list parameter")
+	}
+	if _, err := Validate(a, map[string]any{"invoiceid": 1, "itemdescription": []any{"x"}}); err == nil {
+		t.Error("list accepted for a map parameter")
+	}
+}
+
+func TestValidateCollectionLimitsAndTypes(t *testing.T) {
+	a := mustAction(t, "UpdateInvoice")
+	big := make([]any, maxCollection+1)
+	for i := range big {
+		big[i] = "x"
+	}
+	if _, err := Validate(a, map[string]any{"invoiceid": 1, "newitemdescription": big}); err == nil {
+		t.Error("oversized list accepted")
+	}
+	if _, err := Validate(a, map[string]any{"invoiceid": 1, "newitemamount": []any{"abc"}}); err == nil {
+		t.Error("non-numeric amount accepted")
+	}
+	if _, err := Validate(a, map[string]any{"invoiceid": 1, "newitemdescription": []any{[]any{"nested"}}}); err == nil {
+		t.Error("nested list accepted")
+	}
+}

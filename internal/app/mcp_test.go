@@ -781,3 +781,45 @@ func jsonString(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
+
+func TestEscapeHatchSendsInvoiceLineItemLists(t *testing.T) {
+	// Invoice lines are a list in WHMCS. Before this was supported the only way
+	// to add one was a request the server refused, so an invoice could be
+	// created but never given its lines through the escape hatch.
+	h := newHarness(t, func(c *config.Config) { c.Profile = policy.ProfileAdmin })
+	h.fake.Always(whmcstest.Success(`"invoiceid":9`))
+
+	res := h.call(t, "whmcs_call_action", map[string]any{
+		"action": "UpdateInvoice",
+		"parameters": map[string]any{
+			"invoiceid":          9,
+			"newitemdescription": []any{"Setup", "Training"},
+			"newitemamount":      []any{100, 25.5},
+			"newitemtaxed":       []any{true, true},
+		},
+	})
+	if res.IsError {
+		t.Fatalf("call rejected: %+v", res.StructuredContent)
+	}
+	reqs := h.fake.Requests()
+	got := reqs[len(reqs)-1]
+	for key, want := range map[string]string{
+		"newitemdescription[0]": "Setup",
+		"newitemdescription[1]": "Training",
+		"newitemamount[1]":      "25.5",
+		"newitemtaxed[0]":       "1",
+	} {
+		if got.Get(key) != want {
+			t.Errorf("%s sent as %q, want %q", key, got.Get(key), want)
+		}
+	}
+
+	// A list is still refused anywhere else.
+	res = h.call(t, "whmcs_call_action", map[string]any{
+		"action":     "UpdateInvoice",
+		"parameters": map[string]any{"invoiceid": 9, "notes": []any{"a", "b"}},
+	})
+	if got := errCode(t, res); got != "invalid_params" {
+		t.Fatalf("code = %s, want invalid_params", got)
+	}
+}

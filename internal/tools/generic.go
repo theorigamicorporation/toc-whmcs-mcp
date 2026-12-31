@@ -231,7 +231,9 @@ func (t Tool) runGeneric(ctx context.Context, d Deps, args Args, opts shape.Opti
 	}, nil
 }
 
-// genericParams extracts and shallow-validates the parameters object.
+// genericParams extracts the parameters object. Values are checked against the
+// action's schema later, in registry.Validate, which is also where a list or an
+// object is refused for every parameter that is not an invoice line item.
 func genericParams(args Args) (map[string]any, error) {
 	raw, ok := args["parameters"]
 	if !ok || raw == nil {
@@ -254,13 +256,6 @@ func genericParams(args Args) (map[string]any, error) {
 		} else {
 			return nil, errs.New(errs.CodeInvalidParams,
 				"parameters must be an object mapping parameter names to values, got %T", raw)
-		}
-	}
-	for k, v := range params {
-		switch v.(type) {
-		case map[string]any, []any:
-			return nil, errs.New(errs.CodeInvalidParams,
-				"parameter %q must be a scalar value; WHMCS takes form-encoded parameters, not nested structures", k)
 		}
 	}
 	return params, nil

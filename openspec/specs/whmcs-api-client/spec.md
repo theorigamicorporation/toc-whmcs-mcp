@@ -125,3 +125,31 @@ checked, and string lengths bounded.
 - **THEN** the call is rejected with an error explaining the parameter is
   deprecated and must not be sent through this server
 
+### Requirement: Invoice line items accept lists, and nothing else does
+
+WHMCS reads invoice line items as arrays, so the invoice line item parameters
+of `UpdateInvoice` and `CreateInvoice` SHALL accept lists, objects keyed by line
+item id, or numbered names. Every other parameter SHALL stay scalar-only, each
+element SHALL be type-checked, and one parameter SHALL carry at most 100 entries.
+
+#### Scenario: Lines are added to an invoice in one call
+- **WHEN** `UpdateInvoice` is called with `newitemdescription` and
+  `newitemamount` as lists of two entries, or `CreateInvoice` with
+  `itemdescription1` and `itemdescription2`
+- **THEN** WHMCS receives `newitemdescription[0]`, `newitemdescription[1]`,
+  `newitemamount[0]` and `newitemamount[1]`, or the numbered names unchanged
+
+#### Scenario: Existing lines are changed by id
+- **WHEN** `UpdateInvoice` is called with `itemdescription` as an object keyed
+  by an existing line item id
+- **THEN** WHMCS receives `itemdescription[<id>]`
+
+#### Scenario: A list on another parameter is refused
+- **WHEN** a list or object is passed for `notes`, `invoiceid` or any parameter
+  of another action
+- **THEN** a validation error is returned and no request reaches WHMCS
+
+#### Scenario: A bad line item id or an oversized list is refused
+- **WHEN** an object key is not a whole number from 1, or a list has more than
+  100 entries
+- **THEN** a validation error is returned
