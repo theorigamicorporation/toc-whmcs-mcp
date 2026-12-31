@@ -2,6 +2,7 @@ package registry
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 // WHMCS reads a few request parameters as PHP arrays, and its invoice line
 // items are the case that matters: an invoice cannot be given more than the
 // lines a client could pass as a single scalar. The API takes them form
-// encoded, either as name[0], name[1] (a list), as name[<line id>] (a map from
+// encoded, either as name[] repeated in order (a list), as name[<line id>] (a map from
 // an existing line to a replacement), or as a numbered name (itemdescription1,
 // itemdescription2) on CreateInvoice.
 //
@@ -75,46 +76,61 @@ func numberedParam(a Action, key string) (Param, string, bool) {
 	return Param{}, "", false
 }
 
+// formValue is one name=value pair to send. A list becomes the repeated name
+// `param[]`, in order: url.Values keeps the order of the values under one key
+// and sorts only the keys, so indexed names (param[0], param[1], param[10])
+// would reach WHMCS in text order and invoice lines would be stored shuffled.
+type formValue struct{ name, value string }
+
 // encodeCollection turns a JSON list or object into form values for p. Each
 // element is checked against the parameter's declared type exactly as a scalar
 // would be.
-func encodeCollection(a Action, p Param, kind collectionKind, raw any, out map[string]string) error {
+func encodeCollection(a Action, p Param, kind collectionKind, raw any) ([]formValue, error) {
 	invalid := func(format string, v ...any) error {
 		return errs.New(errs.CodeInvalidParams,
 			"parameter %q of action %s "+format, append([]any{p.Name, a.Name}, v...)...)
 	}
+	var out []formValue
 	switch v := raw.(type) {
 	case []any:
 		if kind != kindList {
-			return invalid("must be an object mapping a line item id to a value, got a list")
+			return nil, invalid("must be an object mapping a line item id to a value, got a list")
 		}
 		if len(v) > maxCollection {
-			return invalid("accepts at most %d entries, got %d", maxCollection, len(v))
+			return nil, invalid("accepts at most %d entries, got %d", maxCollection, len(v))
 		}
-		for i, e := range v {
+		for _, e := range v {
 			s, err := encode(a, p, e)
 			if err != nil {
-				return err
+				return nil, err
 			}
-			out[fmt.Sprintf("%s[%d]", p.Name, i)] = s
+			out = append(out, formValue{p.Name + "[]", s})
 		}
 	case map[string]any:
 		if kind != kindMap {
-			return invalid("must be a list, got an object")
+			return nil, invalid("must be a list, got an object")
 		}
 		if len(v) > maxCollection {
-			return invalid("accepts at most %d entries, got %d", maxCollection, len(v))
+			return nil, invalid("accepts at most %d entries, got %d", maxCollection, len(v))
 		}
+		ids := make([]int64, 0, len(v))
+		byID := make(map[int64]any, len(v))
 		for id, e := range v {
-			if n, err := strconv.ParseInt(id, 10, 64); err != nil || n < 1 || strconv.FormatInt(n, 10) != id {
-				return invalid("has the key %q, which is not a line item id (a whole number from 1)", id)
+			n, err := strconv.ParseInt(id, 10, 64)
+			if err != nil || n < 1 || strconv.FormatInt(n, 10) != id {
+				return nil, invalid("has the key %q, which is not a line item id (a whole number from 1)", id)
 			}
-			s, err := encode(a, p, e)
+			ids = append(ids, n)
+			byID[n] = e
+		}
+		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+		for _, n := range ids {
+			s, err := encode(a, p, byID[n])
 			if err != nil {
-				return err
+				return nil, err
 			}
-			out[fmt.Sprintf("%s[%s]", p.Name, id)] = s
+			out = append(out, formValue{fmt.Sprintf("%s[%d]", p.Name, n), s})
 		}
 	}
-	return nil
+	return out, nil
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -803,14 +804,13 @@ func TestEscapeHatchSendsInvoiceLineItemLists(t *testing.T) {
 	}
 	reqs := h.fake.Requests()
 	got := reqs[len(reqs)-1]
-	for key, want := range map[string]string{
-		"newitemdescription[0]": "Setup",
-		"newitemdescription[1]": "Training",
-		"newitemamount[1]":      "25.5",
-		"newitemtaxed[0]":       "1",
+	for key, want := range map[string][]string{
+		"newitemdescription[]": {"Setup", "Training"},
+		"newitemamount[]":      {"100", "25.5"},
+		"newitemtaxed[]":       {"1", "1"},
 	} {
-		if got.Get(key) != want {
-			t.Errorf("%s sent as %q, want %q", key, got.Get(key), want)
+		if !reflect.DeepEqual(got[key], want) {
+			t.Errorf("%s sent as %v, want %v", key, got[key], want)
 		}
 	}
 
@@ -821,5 +821,29 @@ func TestEscapeHatchSendsInvoiceLineItemLists(t *testing.T) {
 	})
 	if got := errCode(t, res); got != "invalid_params" {
 		t.Fatalf("code = %s, want invalid_params", got)
+	}
+}
+
+func TestInvoiceGetReturnsItsLinesAndTransactions(t *testing.T) {
+	h := newHarness(t, nil)
+	h.fake.Always(whmcstest.Success(`"invoiceid":9,"invoicenum":"0000000009","status":"Unpaid","total":"120.00",` +
+		`"notes":"internal note",` +
+		`"items":{"item":[{"id":31,"description":"Setup","amount":"100.00","taxed":1,"type":""},` +
+		`{"id":32,"description":"Training","amount":"20.00","taxed":1,"type":""}]},` +
+		`"transactions":{"transaction":[{"id":5,"gateway":"banktransfer","amountin":"120.00","transid":"ref1"}]}`))
+
+	res := h.call(t, "whmcs_invoice_get", map[string]any{"invoice_id": 9})
+	if res.IsError {
+		t.Fatalf("call failed: %+v", res.StructuredContent)
+	}
+	body, _ := json.Marshal(res.StructuredContent)
+	for _, want := range []string{`"invoicenum":"0000000009"`, `"id":31`, `"id":32`, `"amountin":"120.00"`, "Setup", "Training"} {
+		if !strings.Contains(string(body), want) {
+			t.Errorf("result lacks %s: %s", want, body)
+		}
+	}
+	// Line descriptions are text someone typed, so they must be wrapped.
+	if !strings.Contains(string(body), "_untrusted") {
+		t.Errorf("line descriptions are not in an untrusted envelope: %s", body)
 	}
 }

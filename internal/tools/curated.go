@@ -80,6 +80,20 @@ var invoiceSummary = shape.Spec{
 	},
 }
 
+// invoiceItemSpec projects one invoice line. The description is typed by
+// whoever built the invoice, and for an invoice raised from a client's order it
+// can carry client-authored text, so it travels in an untrusted envelope.
+var invoiceItemSpec = shape.Spec{
+	Title: "InvoiceItem",
+	Fields: []shape.Field{
+		{Name: "id", Type: "integer", Desc: "Line item ID, used to change or remove this line."},
+		{Name: "description", Kind: shape.Untrusted, Origin: "invoice_item", Desc: "Line description."},
+		{Name: "amount", Desc: "Line amount. Whether it includes tax depends on the install's tax setting."},
+		{Name: "taxed", Desc: "Whether tax applies to this line."},
+		{Name: "type", Desc: "What the line was raised for, empty for a manual line."},
+	},
+}
+
 var transactionSummary = shape.Spec{
 	Title: "Transaction",
 	Fields: []shape.Field{
@@ -382,7 +396,15 @@ func billingTools() []Tool {
 			Args: []Arg{
 				{Name: "invoice_id", Type: "integer", Required: true, Desc: "The invoice ID."},
 			},
-			Out: invoiceSummary,
+			Out: shape.Spec{
+				Title: "InvoiceDetail",
+				Fields: append(append([]shape.Field{}, invoiceSummary.Fields...),
+					// Built by invoiceDetailExtract, which projects each line and
+					// transaction, so the arrays are declared plain here.
+					shape.Field{Name: "items", Type: "array", Desc: "The invoice lines in order, each with its id, description, amount and taxed flag."},
+					shape.Field{Name: "transactions", Type: "array", Desc: "The payments recorded against the invoice."},
+				),
+			},
 			Params: func(args Args, _ Limits) (map[string]any, error) {
 				id, ok := args.Int("invoice_id")
 				if !ok || id < 1 {
@@ -390,7 +412,7 @@ func billingTools() []Tool {
 				}
 				return map[string]any{"invoiceid": id}, nil
 			},
-			Extract: adapt(objectExtract("")),
+			Extract: adapt(invoiceDetailExtract),
 		},
 		{
 			Name:   "whmcs_transaction_list",
@@ -913,6 +935,33 @@ func ticketDetailExtract(in ExtractIn) any {
 		out["replies"] = projected
 	} else {
 		delete(out, "replies")
+	}
+	return out
+}
+
+// invoiceDetailExtract projects an invoice with its lines and transactions. The
+// description of the tool promised both before this existed, and a caller that
+// cannot see the lines cannot check an invoice it has just edited.
+func invoiceDetailExtract(in ExtractIn) any {
+	out := in.Out.Project(in.Data, in.Opts)
+	for _, c := range []struct {
+		key, container, item string
+		spec                 shape.Spec
+	}{
+		{"items", "items", "item", invoiceItemSpec},
+		{"transactions", "transactions", "transaction", transactionSummary},
+	} {
+		var projected []map[string]any
+		for _, raw := range collection(in.Data, c.container, c.item) {
+			if m, ok := raw.(map[string]any); ok {
+				projected = append(projected, c.spec.Project(m, in.Opts))
+			}
+		}
+		if len(projected) > 0 {
+			out[c.key] = projected
+		} else {
+			delete(out, c.key)
+		}
 	}
 	return out
 }

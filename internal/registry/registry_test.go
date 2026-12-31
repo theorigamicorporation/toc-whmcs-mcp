@@ -2,6 +2,8 @@ package registry
 
 import (
 	"errors"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -301,18 +303,40 @@ func TestValidateInvoiceLineItemLists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid line item lists rejected: %v", err)
 	}
-	for key, want := range map[string]string{
-		"invoiceid":             "2623",
-		"newitemdescription[0]": "Setup",
-		"newitemdescription[1]": "Training",
-		"newitemamount[0]":      "3000",
-		"newitemamount[1]":      "600.5",
-		"newitemtaxed[0]":       "1",
-		"newitemtaxed[1]":       "0",
+	if got := v.Get("invoiceid"); got != "2623" {
+		t.Errorf("invoiceid = %q, want 2623", got)
+	}
+	for key, want := range map[string][]string{
+		"newitemdescription[]": {"Setup", "Training"},
+		"newitemamount[]":      {"3000", "600.5"},
+		"newitemtaxed[]":       {"1", "0"},
 	} {
-		if got := v.Get(key); got != want {
-			t.Errorf("%s = %q, want %q", key, got, want)
+		if got := v[key]; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %v, want %v", key, got, want)
 		}
+	}
+}
+
+func TestValidateListKeepsItsOrderPastTen(t *testing.T) {
+	// url.Values.Encode sorts keys, so an indexed name (x[0], x[1], x[10], x[2])
+	// would arrive in text order and WHMCS would store invoice lines shuffled.
+	// A repeated name keeps the order of its values.
+	a := mustAction(t, "UpdateInvoice")
+	var want []string
+	list := make([]any, 25)
+	for i := range list {
+		want = append(want, fmt.Sprintf("line %02d", i+1))
+		list[i] = want[i]
+	}
+	v, err := Validate(a, map[string]any{"invoiceid": 1, "newitemdescription": list})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v["newitemdescription[]"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("order lost: %v", got)
+	}
+	if encoded := v.Encode(); !strings.Contains(encoded, "newitemdescription%5B%5D=line+01&newitemdescription%5B%5D=line+02") {
+		t.Errorf("encoded form is not in order: %s", encoded)
 	}
 }
 

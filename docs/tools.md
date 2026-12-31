@@ -73,7 +73,7 @@ deprecated by the vendor and refused by this server.
 | Tool | Class | Arguments |
 | --- | --- | --- |
 | `whmcs_invoice_list` | read | `client_id`, `status`, `orderby`, `order` |
-| `whmcs_invoice_get` | read | `invoice_id` |
+| `whmcs_invoice_get` | read | `invoice_id`; returns the lines, notes and transactions |
 | `whmcs_transaction_list` | read | one of `invoice_id`, `client_id`, `transaction_id` |
 | `whmcs_invoice_payment_add` | **destructive** | `invoice_id`, `transaction_id`, `gateway`, `date`, `amount`, `fees`, `no_email` |
 

@@ -148,12 +148,12 @@ func Validate(a Action, args map[string]any) (url.Values, error) {
 						"and this server accepts a list or an object only for the invoice line item parameters",
 					p.Name, a.Name)
 			}
-			parts := map[string]string{}
-			if err := encodeCollection(a, p, kind, raw, parts); err != nil {
+			parts, err := encodeCollection(a, p, kind, raw)
+			if err != nil {
 				return nil, err
 			}
-			for k, v := range parts {
-				values.Set(k, v)
+			for _, fv := range parts {
+				values.Add(fv.name, fv.value)
 			}
 			continue
 		}

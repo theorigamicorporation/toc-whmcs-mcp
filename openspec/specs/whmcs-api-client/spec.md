@@ -136,8 +136,8 @@ element SHALL be type-checked, and one parameter SHALL carry at most 100 entries
 - **WHEN** `UpdateInvoice` is called with `newitemdescription` and
   `newitemamount` as lists of two entries, or `CreateInvoice` with
   `itemdescription1` and `itemdescription2`
-- **THEN** WHMCS receives `newitemdescription[0]`, `newitemdescription[1]`,
-  `newitemamount[0]` and `newitemamount[1]`, or the numbered names unchanged
+- **THEN** WHMCS receives `newitemdescription[]` and `newitemamount[]` repeated
+  once per entry, in the order given, or the numbered names unchanged
 
 #### Scenario: Existing lines are changed by id
 - **WHEN** `UpdateInvoice` is called with `itemdescription` as an object keyed
@@ -153,3 +153,8 @@ element SHALL be type-checked, and one parameter SHALL carry at most 100 entries
 - **WHEN** an object key is not a whole number from 1, or a list has more than
   100 entries
 - **THEN** a validation error is returned
+
+#### Scenario: Line order is kept
+- **WHEN** a list has more than ten entries
+- **THEN** the entries reach WHMCS in the order given, because a list is sent as
+  a repeated `name[]` rather than as sortable indexed names
