@@ -48,6 +48,7 @@ var classification = map[string]Class{
 	"GenInvoices":       ClassDestructive, // bulk invoice generation and mail
 	"GetCredits":        ClassRead,
 	"GetInvoice":        ClassRead,
+	"GetInvoicePdf":     ClassRead, // extension, see extensions.go
 	"GetInvoices":       ClassRead,
 	"GetPayMethods":     ClassRead,
 	"GetQuotes":         ClassRead,

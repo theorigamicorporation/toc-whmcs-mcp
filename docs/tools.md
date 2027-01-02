@@ -74,6 +74,7 @@ deprecated by the vendor and refused by this server.
 | --- | --- | --- |
 | `whmcs_invoice_list` | read | `client_id`, `status`, `orderby`, `order` |
 | `whmcs_invoice_get` | read | `invoice_id`; returns the lines, notes and transactions |
+| `whmcs_invoice_pdf` | read | `invoice_id`; saves `invoice-<id>.pdf` in `WHMCS_MCP_DOWNLOAD_DIR` and returns the path. Needs the server-side extension in `extensions/whmcs/` |
 | `whmcs_transaction_list` | read | one of `invoice_id`, `client_id`, `transaction_id` |
 | `whmcs_invoice_payment_add` | **destructive** | `invoice_id`, `transaction_id`, `gateway`, `date`, `amount`, `fees`, `no_email` |
 

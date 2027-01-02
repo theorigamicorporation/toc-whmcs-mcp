@@ -22,9 +22,9 @@ var (
 )
 
 func init() {
-	byName = make(map[string]Action, len(generatedActions))
+	byName = make(map[string]Action, Count())
 	seen := make(map[string]bool)
-	for _, a := range generatedActions {
+	for _, a := range allActions() {
 		byName[canonicalName(a.Name)] = a
 		if !seen[a.Category] {
 			seen[a.Category] = true
@@ -48,8 +48,7 @@ func Lookup(name string) (Action, bool) {
 
 // All returns every action, ordered by category then name.
 func All() []Action {
-	out := make([]Action, 0, len(generatedActions))
-	out = append(out, generatedActions...)
+	out := allActions()
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Category != out[j].Category {
 			return out[i].Category < out[j].Category
@@ -77,8 +76,15 @@ func ByCategory(category string) []Action {
 	return out
 }
 
-// Count returns the number of known actions.
-func Count() int { return len(generatedActions) }
+// Count returns the number of known actions, extensions included.
+func Count() int { return len(generatedActions) + len(extensionActions) }
+
+// allActions returns a fresh slice of the stock and the extension actions.
+func allActions() []Action {
+	out := make([]Action, 0, Count())
+	out = append(out, generatedActions...)
+	return append(out, extensionActions...)
+}
 
 // Resolve looks up an action and rejects unknown and hard-blocked ones before
 // any argument is examined, so a blocked action never reaches validation, the

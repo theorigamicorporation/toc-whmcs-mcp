@@ -101,6 +101,9 @@ func (t Tool) run(ctx context.Context, d Deps, class registry.Class, args Args, 
 		return nil, err
 	}
 
+	if t.Files != nil {
+		return t.Files(d, resp.Data, args)
+	}
 	return t.Extract(resp.Data, t.Out, opts, d.Limits.resolve(), args), nil
 }
 

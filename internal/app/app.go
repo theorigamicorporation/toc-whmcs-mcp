@@ -65,10 +65,11 @@ func Build(cfg config.Config, auditSink io.Writer) (*App, error) {
 	)
 
 	deps := tools.Deps{
-		Client:  client,
-		Policy:  pol,
-		Confirm: confirmStore,
-		Audit:   auditor,
+		Client:      client,
+		Policy:      pol,
+		Confirm:     confirmStore,
+		Audit:       auditor,
+		DownloadDir: cfg.DownloadDir,
 		Limits: tools.Limits{
 			DefaultPageSize: cfg.DefaultPageSize,
 			MaxPageSize:     cfg.MaxPageSize,

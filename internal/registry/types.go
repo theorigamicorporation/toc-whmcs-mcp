@@ -62,6 +62,9 @@ const SourceAttribution = "Schema derived from the WHMCS API documentation, " +
 
 // DocURL returns the vendor documentation page for the action.
 func (a Action) DocURL() string {
+	if a.Slug == "" {
+		return "extensions/whmcs/README.md in the toc-whmcs-mcp repository"
+	}
 	return "https://developers.whmcs.com/api-reference/" + a.Slug + "/"
 }
 

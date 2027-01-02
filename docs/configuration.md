@@ -28,6 +28,7 @@ call.
 | `WHMCS_MCP_DEFAULT_PAGE_SIZE` | `25` | Applied when a call omits `limit`. |
 | `WHMCS_MCP_MAX_PAGE_SIZE` | `200` | Ceiling on any requested `limit`. |
 | `WHMCS_MCP_CONFIRM_TTL` | `5m` | Confirmation token lifetime. |
+| `WHMCS_MCP_DOWNLOAD_DIR` | empty | The one folder tools may save files to (invoice PDFs). Empty disables saving. |
 | `WHMCS_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 
 ### Profiles at a glance

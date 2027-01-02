@@ -93,8 +93,8 @@ func TestRegistryCoverage(t *testing.T) {
 	if Count() < 150 {
 		t.Errorf("registry has %d actions, expected at least 150", Count())
 	}
-	if got := len(Categories()); got != 16 {
-		t.Errorf("registry has %d categories, want 16", got)
+	if got := len(Categories()); got != 17 {
+		t.Errorf("registry has %d categories (16 vendor plus Extensions), want 17", got)
 	}
 	if n := len(ByCategory("client")); n == 0 {
 		t.Error("ByCategory is not case-insensitive")

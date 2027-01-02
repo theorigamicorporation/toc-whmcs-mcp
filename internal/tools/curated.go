@@ -415,6 +415,31 @@ func billingTools() []Tool {
 			Extract: adapt(invoiceDetailExtract),
 		},
 		{
+			Name: "whmcs_invoice_pdf",
+			Desc: "Save one invoice as a PDF in the server's download directory and return the file path. " +
+				"Needs the GetInvoicePdf extension installed on the WHMCS server and WHMCS_MCP_DOWNLOAD_DIR set.",
+			Action: "GetInvoicePdf",
+			Args: []Arg{
+				{Name: "invoice_id", Type: "integer", Required: true, Desc: "The invoice ID."},
+			},
+			Out: shape.Spec{
+				Title: "InvoicePdf",
+				Fields: []shape.Field{
+					{Name: "path", Type: "string", Desc: "Where the PDF was saved."},
+					{Name: "bytes", Type: "integer", Desc: "File size."},
+					{Name: "sha256", Type: "string", Desc: "SHA-256 of the file."},
+				},
+			},
+			Params: func(args Args, _ Limits) (map[string]any, error) {
+				id, ok := args.Int("invoice_id")
+				if !ok || id < 1 {
+					return nil, errs.New(errs.CodeInvalidParams, "invoice_id is required and must be 1 or greater")
+				}
+				return map[string]any{"invoiceid": id}, nil
+			},
+			Files: saveInvoicePdf,
+		},
+		{
 			Name:   "whmcs_transaction_list",
 			Desc:   "List recorded payment transactions, filtered by invoice, client or gateway transaction ID.",
 			Action: "GetTransactions",

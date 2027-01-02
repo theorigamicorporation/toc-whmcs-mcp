@@ -64,6 +64,9 @@ type Deps struct {
 	Confirm *confirm.Store
 	Audit   *audit.Logger
 	Limits  Limits
+	// DownloadDir is the only directory a tool may write a file to. Empty
+	// means no tool may write files.
+	DownloadDir string
 }
 
 // Arg is one tool input parameter.
@@ -92,6 +95,10 @@ type Tool struct {
 	// the declared output shape. It receives the projection spec rather than
 	// the raw response alone, so a handler cannot return unprojected data.
 	Extract func(data map[string]any, out shape.Spec, opts shape.Options, lim Limits, args Args) any
+	// Files stands in for Extract on a tool that saves what WHMCS returned to
+	// DownloadDir and reports where. It gets the raw response, so it must
+	// return only what is safe to show, never the file contents.
+	Files func(d Deps, data map[string]any, args Args) (any, error)
 	// Preview describes what a destructive call would do, in one sentence, for
 	// the confirmation step. Required for destructive tools.
 	Preview func(args Args) string
@@ -266,8 +273,8 @@ func (t Tool) validate() error {
 	if _, ok := registry.Lookup(t.Action); !ok && t.Action != anyAction {
 		return fmt.Errorf("tool %s: action %s is not in the registry", t.Name, t.Action)
 	}
-	if t.Params == nil || t.Extract == nil {
-		return fmt.Errorf("tool %s: Params and Extract are required", t.Name)
+	if t.Params == nil || (t.Extract == nil && t.Files == nil) {
+		return fmt.Errorf("tool %s: Params and one of Extract or Files are required", t.Name)
 	}
 	if t.class().NeedsConfirmation() && t.Preview == nil {
 		return fmt.Errorf("tool %s is destructive but declares no impact preview", t.Name)

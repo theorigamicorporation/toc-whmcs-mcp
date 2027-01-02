@@ -55,6 +55,9 @@ type Config struct {
 	MaxPageSize     int
 	ConfirmTTL      time.Duration
 
+	// DownloadDir is where tools that fetch files (invoice PDFs) save them.
+	DownloadDir string
+
 	LogLevel slog.Level
 }
 
@@ -91,6 +94,7 @@ func Load(args []string) (Config, error) {
 		DefaultPageSize:  src.envInt("DEFAULT_PAGE_SIZE", 25),
 		MaxPageSize:      src.envInt("MAX_PAGE_SIZE", 200),
 		ConfirmTTL:       src.envDuration("CONFIRM_TTL", 5*time.Minute),
+		DownloadDir:      src.env("DOWNLOAD_DIR", ""),
 	}
 
 	profileRaw := src.env("PROFILE", "")
